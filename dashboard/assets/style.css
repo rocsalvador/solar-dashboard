@@ -506,6 +506,10 @@ body {
 }
 
 /* dcc.DatePickerRange (dash 4 class names) */
+.dash-datepicker {
+  background: transparent !important;
+}
+
 .dash-datepicker-input-wrapper {
   border: 1px solid var(--stats-line) !important;
   border-radius: 4px !important;
@@ -525,6 +529,20 @@ body {
   background: transparent !important;
   border: 0 !important;
   padding: 6px 8px !important;
+  /* Match the period chips (38px with the wrapper border) so selecting a
+     custom range does not resize the controls row. */
+  box-sizing: border-box !important;
+  height: 36px !important;
+  /* The library sizes the input to 80px with content-box, which clips the
+     date once the padding is inside the box. */
+  width: 96px !important;
+}
+
+/* The library's arrow and caret icons use fill="currentColor" but a
+   dark-navy colour of their own. */
+.dash-datepicker-range-arrow,
+.dash-datepicker-caret-icon {
+  color: var(--stats-muted) !important;
 }
 
 .dash-datepicker-content {
@@ -534,7 +552,8 @@ body {
 }
 
 .dash-datepicker-calendar-month-header,
-.dash-datepicker-calendar-week {
+.dash-datepicker-calendar-week,
+.dash-datepicker-calendar-padding {
   color: var(--stats-muted) !important;
 }
 
@@ -560,10 +579,48 @@ body {
   background: var(--stats-layer-2) !important;
 }
 
+/* Month/year controls inside the calendar popup. */
 .dash-input-element,
-.dash-dropdown-value {
+.dash-dropdown-value,
+.dash-dropdown,
+.dash-input,
+.dash-input-stepper {
   color: var(--stats-text) !important;
   background: transparent !important;
+}
+
+/* The month button ships with an accent border/ring. */
+.dash-dropdown {
+  border-color: var(--stats-line) !important;
+  outline-color: var(--stats-text) !important;
+}
+
+.dash-input-stepper:disabled {
+  color: var(--stats-faint) !important;
+}
+
+/* Month list opened from the calendar's month button. */
+.dash-dropdown-content {
+  background: var(--stats-layer) !important;
+  border: 1px solid var(--stats-line) !important;
+  color: var(--stats-text) !important;
+}
+
+.dash-dropdown-option {
+  color: var(--stats-muted) !important;
+}
+
+.dash-dropdown-option:hover {
+  background: var(--stats-layer-2) !important;
+  color: var(--stats-text) !important;
+}
+
+.dash-dropdown-option.selected {
+  color: var(--stats-text) !important;
+}
+
+.dash-dropdown-option:has(input[type="radio"]:disabled) {
+  color: var(--stats-faint) !important;
 }
 
 /* History cards */
@@ -755,8 +812,36 @@ body {
     grid-column: 1 / -1;
   }
 
+  /* Dates take the full width and split it evenly. */
   .history-custom-range {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: auto 1fr;
+  }
+
+  .dash-datepicker {
+    width: 100%;
+  }
+
+  .dash-datepicker-input-wrapper {
+    display: grid !important;
+    grid-template-columns: 1fr auto 1fr auto !important;
+    padding: 0 8px !important;
+    gap: 6px !important;
+  }
+
+  .dash-datepicker-input {
+    width: 100% !important;
+  }
+
+  /* One month fits a phone; the second table wraps and pushes the popup off
+     screen, so hide it and let the month arrows do the navigating. */
+  .dash-datepicker-calendar-container > .dash-datepicker-calendar:nth-child(2) {
+    display: none !important;
+  }
+
+  .dash-datepicker-content {
+    max-height: calc(100vh - 16px);
+    overflow: auto;
   }
 
   .register-card__value {
