@@ -101,6 +101,8 @@ class Dashboard:
             "load_power": [],
             "pv_power": [],
         }
+        self._online = False
+        self._theme = "light"
         self._last_inverter_search = None
 
     def create_layout(self):
@@ -906,22 +908,55 @@ class Dashboard:
                         return True
         return False
 
+    def _live_figure(self, t: I18n):
+        """Live graph for the cached samples, or an empty one while offline.
+
+        Uses ``self._theme`` rather than the callback payload so a poll that
+        was already running when the theme flipped still paints the new theme.
+        """
+        if not self._online:
+            return go.Figure(layout=self._figure_layout(self._theme))
+        return self._build_figure(
+            list(range(len(self.history_data["soc"]))),
+            self.history_data["soc"],
+            self.history_data["load_power"],
+            self.history_data["pv_power"],
+            t,
+            theme=self._theme,
+        )
+
     def _update_dashboard(self, n_intervals, lang, theme):  # pylint: disable=unused-argument
         """Read inverter data and return updated cards, graph, and status."""
         t = I18n(lang)
+        triggered = {item["prop_id"] for item in callback_context.triggered}
+        if "theme-store.data" in triggered:
+            self._theme = theme
+        # A theme flip only needs a repaint; polling now would delay it.
+        if triggered == {"theme-store.data"}:
+            return (
+                dash.no_update,
+                self._live_figure(t),
+                dash.no_update,
+                dash.no_update,
+                dash.no_update,
+            )
+
         inverter_data = self._read_inverter_data()
         if inverter_data is None:
+            self._online = False
             if not self._handle_read_failure(t):
                 return (
                     html.Div(
                         className="error-message",
                         children=t("error.reading", seconds=self.polling_interval),
                     ),
-                    go.Figure(layout=self._figure_layout(theme)),
+                    self._live_figure(t),
                     f"IP {self.inverter_ip}",
                     self._create_status_indicator("offline", t),
                     html.Div(),
                 )
+
+        self._online = True
 
         self.history_data["soc"].append(inverter_data["soc"])
         self.history_data["load_power"].append(inverter_data["load_power"])
@@ -1001,15 +1036,12 @@ class Dashboard:
             ],
         )
 
-        return cards, self._build_figure(
-            list(range(len(self.history_data["soc"]))),
-            self.history_data["soc"],
-            self.history_data["load_power"],
-            self.history_data["pv_power"],
-            t,
-            theme=theme,
-        ), f"IP {self.inverter_ip}", self._create_status_indicator("live", t), self._create_advanced_content(
-            inverter_data, t
+        return (
+            cards,
+            self._live_figure(t),
+            f"IP {self.inverter_ip}",
+            self._create_status_indicator("live", t),
+            self._create_advanced_content(inverter_data, t),
         )
 
     def _switch_language(self, en_clicks, ca_clicks, current_lang):  # pylint: disable=unused-argument
