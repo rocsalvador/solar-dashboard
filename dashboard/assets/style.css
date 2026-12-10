@@ -135,7 +135,6 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  margin-top: 4px;
 }
 
 .hero__meta span {
@@ -479,16 +478,11 @@ body {
   cursor: pointer;
   transition: color 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
   user-select: none;
+  margin: 0 !important;
 }
 
 .history-range label:hover {
   color: var(--stats-text);
-}
-
-/* Dash gives every radio option a 16px right margin: drop it on the last one
-   so the group has the same 4px inset on both sides. */
-.history-range label:last-child {
-  margin-right: 0;
 }
 
 .history-range label:has(input[type="radio"]:checked) {
@@ -511,51 +505,65 @@ body {
   font-weight: 500;
 }
 
-.DateRangePickerInput {
+/* dcc.DatePickerRange (dash 4 class names) */
+.dash-datepicker-input-wrapper {
   border: 1px solid var(--stats-line) !important;
-  border-radius: 0 !important;
+  border-radius: 4px !important;
   background: var(--stats-bg) !important;
 }
 
-.DateInput_input {
+/* Keep the library's focus ring, but in the page's own colour. */
+.dash-datepicker-input-wrapper:focus-within {
+  outline-color: var(--stats-text) !important;
+}
+
+.dash-datepicker-input {
   font-family: var(--font-mono) !important;
   font-size: 13px !important;
   font-weight: 500 !important;
   color: var(--stats-text) !important;
-  background: var(--stats-bg) !important;
+  background: transparent !important;
   border: 0 !important;
   padding: 6px 8px !important;
 }
 
-.DateRangePickerInput_arrow {
-  color: var(--stats-muted) !important;
-}
-
-.CalendarMonth_caption {
-  font-family: var(--font-mono) !important;
-}
-
-.DayPicker_weekHeader {
-  font-family: var(--font-mono) !important;
-}
-
-.CalendarDay__default {
-  font-family: var(--font-mono) !important;
-  border: 0 !important;
+.dash-datepicker-content {
+  background: var(--stats-layer) !important;
+  border: 1px solid var(--stats-line) !important;
   color: var(--stats-text) !important;
 }
 
-.CalendarDay__default:hover {
+.dash-datepicker-calendar-month-header,
+.dash-datepicker-calendar-week {
+  color: var(--stats-muted) !important;
+}
+
+.dash-datepicker-calendar-date-inside {
+  color: var(--stats-text) !important;
+}
+
+.dash-datepicker-calendar-date-disabled {
+  color: var(--stats-faint) !important;
+}
+
+.dash-datepicker-calendar-date-inside:not(.dash-datepicker-calendar-date-disabled):hover {
   background: var(--stats-layer-2) !important;
 }
 
-.CalendarDay__selected {
+.dash-datepicker-calendar-date-selected,
+.dash-datepicker-calendar-date-selected:hover {
   background: var(--stats-text) !important;
   color: var(--stats-bg) !important;
 }
 
-.CalendarDay__selected:hover {
-  background: var(--stats-text) !important;
+.dash-datepicker-calendar-date-highlighted:not(.dash-datepicker-calendar-date-selected) {
+  background: var(--stats-layer-2) !important;
+}
+
+.dash-input-element,
+.dash-dropdown-value {
+  color: var(--stats-text) !important;
+  background: transparent !important;
 }
 
 /* History cards */
@@ -587,6 +595,8 @@ body {
   /* Cancel the 8px column padding so rows span the full section width
      (matches the advanced box and graph containers). */
   margin: 0 -8px;
+  /* Cards that wrap onto their own line (narrow screens) keep the 16px gap. */
+  row-gap: 8px;
 }
 
 /* Horizontal and vertical card gaps are both 16px: 8px padding per side,
@@ -595,14 +605,27 @@ body {
   padding: 4px 8px;
 }
 
-/* Drop the grid's outer padding so the 24px block margins are the real
-   gap between the cards and the heading, graph or advanced box. */
-.register-sections > .row:first-child > [class*="col-"] {
-  padding-top: 0;
+/* With the cards side by side, drop the grid's outer padding so the 24px
+   block margins are the real gap to the heading, graph or advanced box. */
+@media (min-width: 48rem) {
+  .register-sections > .row:first-child > [class*="col-"] {
+    padding-top: 0;
+  }
+
+  .register-sections > .row:last-child > [class*="col-"] {
+    padding-bottom: 0;
+  }
 }
 
-.register-sections > .row:last-child > [class*="col-"] {
-  padding-bottom: 0;
+/* Stacked cards: only the outermost card loses its outer padding. */
+@media (max-width: 47.98rem) {
+  .register-sections > .row:first-child > [class*="col-"]:first-child {
+    padding-top: 0;
+  }
+
+  .register-sections > .row:last-child > [class*="col-"]:last-child {
+    padding-bottom: 0;
+  }
 }
 
 /* ── Error message ─────────────────────────────────────────────────── */
@@ -719,19 +742,24 @@ body {
 
   .history-controls {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
   }
 
+  /* Even two-column chips instead of an uneven wrapped inline list. */
   .history-range {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .history-range label:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .history-custom-range {
     flex-wrap: wrap;
   }
 
   .register-card__value {
     font-size: 24px;
-  }
-
-  .graph-container {
-    margin-top: 16px;
-    margin-bottom: 32px;
   }
 }
