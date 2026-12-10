@@ -558,15 +558,6 @@ body {
   margin: 0 0 24px;
 }
 
-/* With cards rendered, keep 16px to the graph; 4px of that is the grid padding. */
-.history-cards:has(.register-card) {
-  margin-bottom: 12px;
-}
-
-#history-graph {
-  margin-top: 0;
-}
-
 .history-message {
   padding: 16px;
   border: 1px dashed var(--stats-line);
@@ -597,6 +588,16 @@ body {
    plus the 8px flex gap of .register-sections vertically. */
 .row > [class*="col-"] {
   padding: 4px 8px;
+}
+
+/* Drop the grid's outer padding so the 24px block margins are the real
+   gap between the cards and the heading, graph or advanced box. */
+.register-sections > .row:first-child > [class*="col-"] {
+  padding-top: 0;
+}
+
+.register-sections > .row:last-child > [class*="col-"] {
+  padding-bottom: 0;
 }
 
 /* ── Error message ─────────────────────────────────────────────────── */
