@@ -23,6 +23,28 @@ HISTORY_MONTHLY_MIN_SPAN = datetime.timedelta(days=31)
 TEMPERATURE_OFFSET = 1000
 TEMPERATURE_SCALE = 0.1
 
+# Plotly has no CSS access, so graph colours are repeated per theme.
+PLOT_THEME = {
+    "light": {
+        "bg": "#ffffff",
+        "grid": "#0000001a",
+        "tick": "#5c5c5c",
+        "legend": "#161616",
+        "green": "#198b43",
+        "red": "#b82d35",
+        "blue": "#3b5cf6",
+    },
+    "dark": {
+        "bg": "#121212",
+        "grid": "#ffffff1f",
+        "tick": "#a3a3a3",
+        "legend": "#ededed",
+        "green": "#3fbf74",
+        "red": "#e05d65",
+        "blue": "#6d84ff",
+    },
+}
+
 
 class Dashboard:
     """Dash web application that displays live inverter register values and history charts."""
@@ -57,6 +79,7 @@ class Dashboard:
         {%metas%}
         <title>{%title%}</title>
         <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"/>
+        <script>document.documentElement.dataset.theme = localStorage.getItem("solarstats-theme") || "light";</script>
         {%css%}
     </head>
     <body>
@@ -89,6 +112,7 @@ class Dashboard:
                 # Hidden stores.
                 dcc.Store(id="lang-store", data=self._default_lang),
                 dcc.Store(id="page-title-trigger", data=self._default_lang),
+                dcc.Store(id="theme-store", data="light"),
 
                 html.Div(
                     className="hero",
@@ -125,6 +149,13 @@ class Dashboard:
                                             id="lang-ca",
                                         ),
                                     ],
+                                ),
+                                html.Button(
+                                    "",
+                                    id="theme-toggle",
+                                    className="theme-toggle",
+                                    title="Toggle dark mode",
+                                    **{"aria-label": "Toggle dark mode"},
                                 ),
                             ],
                         ),
@@ -205,6 +236,7 @@ class Dashboard:
             inputs=[
                 Input("interval-component", "n_intervals"),
                 Input("lang-store", "data"),
+                Input("theme-store", "data"),
             ],
             running=[
                 (Output("interval-component", "disabled"), True, False),
@@ -225,6 +257,7 @@ class Dashboard:
                     Input("history-date-range", "end_date"),
                     Input("history-interval", "n_intervals"),
                     Input("lang-store", "data"),
+                    Input("theme-store", "data"),
                 ],
             )(self._update_history)
 
@@ -249,6 +282,21 @@ class Dashboard:
             state=[State("lang-store", "data")],
             prevent_initial_call=True,
         )(self._switch_language)
+
+        # ── Dark mode toggle ──────────────────────────────────────────────
+        self.app.clientside_callback(
+            """function(n, current) {
+                const theme = n
+                    ? (current === "dark" ? "light" : "dark")
+                    : (localStorage.getItem("solarstats-theme") || current || "light");
+                document.documentElement.dataset.theme = theme;
+                localStorage.setItem("solarstats-theme", theme);
+                return theme;
+            }""",
+            Output("theme-store", "data"),
+            Input("theme-toggle", "n_clicks"),
+            State("theme-store", "data"),
+        )
 
         # ── Dynamic page title ─────────────────────────────────────────────
         self.app.clientside_callback(
@@ -361,8 +409,9 @@ class Dashboard:
         )
 
     @staticmethod
-    def _figure_layout(**overrides):
-        """Return the shared Plotly layout styling (light theme)."""
+    def _figure_layout(theme, **overrides):
+        """Return the shared Plotly layout styling for the given theme."""
+        palette = PLOT_THEME.get(theme, PLOT_THEME["light"])
         layout = {
             "legend": {
                 "orientation": "h",
@@ -370,21 +419,36 @@ class Dashboard:
                 "y": 1.02,
                 "xanchor": "right",
                 "x": 1,
-                "font": {"size": 12, "color": "#161616"},
+                "font": {"size": 12, "color": palette["legend"]},
             },
-            "plot_bgcolor": "#ffffff",
-            "paper_bgcolor": "#ffffff",
-            "font": {"family": '"IBM Plex Mono", ui-monospace, monospace', "size": 12},
+            "plot_bgcolor": palette["bg"],
+            "paper_bgcolor": palette["bg"],
+            "font": {
+                "family": '"IBM Plex Mono", ui-monospace, monospace',
+                "size": 12,
+                "color": palette["tick"],
+            },
             "margin": {"t": 40, "b": 40, "l": 60, "r": 60},
+            # Defaults for figures without explicit axes (e.g. the empty placeholder).
+            "xaxis": {
+                "gridcolor": palette["grid"],
+                "zerolinecolor": palette["grid"],
+                "tickfont": {"color": palette["tick"]},
+            },
+            "yaxis": {
+                "gridcolor": palette["grid"],
+                "zerolinecolor": palette["grid"],
+                "tickfont": {"color": palette["tick"]},
+            },
         }
         layout.update(overrides)
         return go.Layout(**layout)
 
     @staticmethod
     def _build_figure(
-        x, soc_values, load_values, pv_values, t, *, hovermode=None, empty=False
+        x, soc_values, load_values, pv_values, t, *, theme="light", hovermode=None, empty=False
     ):
-        """Build a Plotly figure with SOC and power traces (light theme).
+        """Build a Plotly figure with SOC and power traces.
 
         Parameters
         ----------
@@ -394,18 +458,21 @@ class Dashboard:
             Y-axis data for each trace.
         t : I18n
             Translator instance for trace names.
+        theme : str
+            Plot palette to use (``"light"`` or ``"dark"``).
         hovermode : str or None
             Pass ``"x unified"`` to enable unified hover (history view).
         empty : bool
             When true, adds a "no data" annotation (history view).
         """
+        palette = PLOT_THEME.get(theme, PLOT_THEME["light"])
         trace_soc = go.Scatter(
             x=x,
             y=soc_values,
             mode="lines",
             name=t("card.soc"),
             yaxis="y",
-            line={"color": "#198b43", "width": 2},
+            line={"color": palette["green"], "width": 2},
         )
         trace_load = go.Scatter(
             x=x,
@@ -413,7 +480,7 @@ class Dashboard:
             mode="lines",
             name=t("card.load_power"),
             yaxis="y2",
-            line={"color": "#b82d35", "width": 2},
+            line={"color": palette["red"], "width": 2},
         )
         trace_pv = go.Scatter(
             x=x,
@@ -421,7 +488,7 @@ class Dashboard:
             mode="lines",
             name=t("card.solar_power"),
             yaxis="y2",
-            line={"color": "#3b5cf6", "width": 2},
+            line={"color": palette["blue"], "width": 2},
         )
 
         power_values = [
@@ -430,23 +497,24 @@ class Dashboard:
         power_range = [0, max(power_values, default=0) * 1.1]
 
         layout = Dashboard._figure_layout(
+            theme,
             xaxis={
                 "showgrid": True,
-                "gridcolor": "#0000001a",
+                "gridcolor": palette["grid"],
                 "gridwidth": 1,
                 "zeroline": False,
                 "title": None,
-                "tickfont": {"size": 12, "color": "#5c5c5c"},
+                "tickfont": {"size": 12, "color": palette["tick"]},
             },
             yaxis={
                 "title": "SOC (%)",
                 "side": "left",
                 "range": [0, 100],
                 "showgrid": True,
-                "gridcolor": "#0000001a",
+                "gridcolor": palette["grid"],
                 "gridwidth": 1,
                 "zeroline": False,
-                "tickfont": {"size": 12, "color": "#5c5c5c"},
+                "tickfont": {"size": 12, "color": palette["tick"]},
             },
             yaxis2={
                 "title": "Power (W)",
@@ -454,7 +522,7 @@ class Dashboard:
                 "overlaying": "y",
                 "range": power_range,
                 "showgrid": False,
-                "tickfont": {"size": 12, "color": "#5c5c5c"},
+                "tickfont": {"size": 12, "color": palette["tick"]},
             },
         )
         if hovermode:
@@ -469,7 +537,7 @@ class Dashboard:
                 yref="paper",
                 x=0.5,
                 y=0.5,
-                font={"size": 14, "color": "#5c5c5c"},
+                font={"size": 14, "color": palette["tick"]},
             )
         return figure
 
@@ -509,8 +577,8 @@ class Dashboard:
         return start, end
 
     @staticmethod
-    def _create_history_figure(points, t: I18n):
-        """Build a Plotly figure from aggregated historic points (light theme)."""
+    def _create_history_figure(points, t: I18n, theme):
+        """Build a Plotly figure from aggregated historic points."""
         timestamps = [point["timestamp"] for point in points]
         soc_values = [point["soc"] for point in points]
         load_values = [point["load_power"] for point in points]
@@ -522,17 +590,19 @@ class Dashboard:
             load_values,
             pv_values,
             t,
+            theme=theme,
             hovermode="x unified",
             empty=not points,
         )
 
     @staticmethod
-    def _create_energy_bar_figure(buckets, t: I18n):
+    def _create_energy_bar_figure(buckets, t: I18n, theme):
         """Build a grouped bar chart of energy production and consumption.
 
         ``buckets`` come from ``HistoryStore.energy_by_period`` and are already
         ordered by time. Used for long ranges where a line chart is unreadable.
         """
+        palette = PLOT_THEME.get(theme, PLOT_THEME["light"])
         labels = [bucket["label"] for bucket in buckets]
         figure = go.Figure(
             data=[
@@ -540,31 +610,32 @@ class Dashboard:
                     x=labels,
                     y=[bucket["energy_solar"] for bucket in buckets],
                     name=t("history.energy_production"),
-                    marker_color="#3b5cf6",
+                    marker_color=palette["blue"],
                 ),
                 go.Bar(
                     x=labels,
                     y=[bucket["energy_used"] for bucket in buckets],
                     name=t("history.energy_consumption"),
-                    marker_color="#b82d35",
+                    marker_color=palette["red"],
                 ),
             ],
             layout=Dashboard._figure_layout(
+                theme,
                 barmode="group",
                 xaxis={
                     "type": "category",
                     "showgrid": False,
                     "tickangle": -45,
                     "automargin": True,
-                    "tickfont": {"size": 12, "color": "#5c5c5c"},
+                    "tickfont": {"size": 12, "color": palette["tick"]},
                 },
                 yaxis={
                     "title": "Energy (kWh)",
                     "showgrid": True,
-                    "gridcolor": "#0000001a",
+                    "gridcolor": palette["grid"],
                     "gridwidth": 1,
                     "zeroline": False,
-                    "tickfont": {"size": 12, "color": "#5c5c5c"},
+                    "tickfont": {"size": 12, "color": palette["tick"]},
                 },
             ),
         )
@@ -576,7 +647,7 @@ class Dashboard:
                 yref="paper",
                 x=0.5,
                 y=0.5,
-                font={"size": 14, "color": "#5c5c5c"},
+                font={"size": 14, "color": palette["tick"]},
             )
         return figure
 
@@ -609,7 +680,7 @@ class Dashboard:
         )
 
     def _update_history(
-        self, range_value, start_date, end_date, n_intervals, lang
+        self, range_value, start_date, end_date, n_intervals, lang, theme
     ):  # pylint: disable=unused-argument
         """Refresh the historic cards and graph, and toggle the date pickers."""
         t = I18n(lang)
@@ -627,14 +698,14 @@ class Dashboard:
         # Long ranges are clearer as energy bars than as a dense line chart.
         if span >= HISTORY_MONTHLY_MIN_SPAN:
             figure = self._create_energy_bar_figure(
-                self.history_store.energy_by_period(start, end, "month"), t
+                self.history_store.energy_by_period(start, end, "month"), t, theme
             )
         elif span >= HISTORY_BAR_MIN_SPAN:
             figure = self._create_energy_bar_figure(
-                self.history_store.energy_by_period(start, end, "day"), t
+                self.history_store.energy_by_period(start, end, "day"), t, theme
             )
         else:
-            figure = self._create_history_figure(points, t)
+            figure = self._create_history_figure(points, t, theme)
         return (
             self._create_history_cards(totals, t),
             figure,
@@ -835,7 +906,7 @@ class Dashboard:
                         return True
         return False
 
-    def _update_dashboard(self, n_intervals, lang):  # pylint: disable=unused-argument
+    def _update_dashboard(self, n_intervals, lang, theme):  # pylint: disable=unused-argument
         """Read inverter data and return updated cards, graph, and status."""
         t = I18n(lang)
         inverter_data = self._read_inverter_data()
@@ -846,7 +917,7 @@ class Dashboard:
                         className="error-message",
                         children=t("error.reading", seconds=self.polling_interval),
                     ),
-                    go.Figure(),
+                    go.Figure(layout=self._figure_layout(theme)),
                     f"IP {self.inverter_ip}",
                     self._create_status_indicator("offline", t),
                     html.Div(),
@@ -936,6 +1007,7 @@ class Dashboard:
             self.history_data["load_power"],
             self.history_data["pv_power"],
             t,
+            theme=theme,
         ), f"IP {self.inverter_ip}", self._create_status_indicator("live", t), self._create_advanced_content(
             inverter_data, t
         )
