@@ -480,6 +480,12 @@ body {
   color: var(--stats-text);
 }
 
+/* Dash gives every radio option a 16px right margin: drop it on the last one
+   so the group has the same 4px inset on both sides. */
+.history-range label:last-child {
+  margin-right: 0;
+}
+
 .history-range label:has(input[type="radio"]:checked) {
   color: var(--stats-text);
   background: var(--stats-bg);
@@ -552,6 +558,15 @@ body {
   margin: 0 0 24px;
 }
 
+/* With cards rendered, keep 16px to the graph; 4px of that is the grid padding. */
+.history-cards:has(.register-card) {
+  margin-bottom: 12px;
+}
+
+#history-graph {
+  margin-top: 0;
+}
+
 .history-message {
   padding: 16px;
   border: 1px dashed var(--stats-line);
@@ -573,13 +588,15 @@ body {
 }
 
 .row {
-  /* Cancel the 4px column padding so rows span the full section width
+  /* Cancel the 8px column padding so rows span the full section width
      (matches the advanced box and graph containers). */
-  margin: 0 -4px;
+  margin: 0 -8px;
 }
 
+/* Horizontal and vertical card gaps are both 16px: 8px padding per side,
+   plus the 8px flex gap of .register-sections vertically. */
 .row > [class*="col-"] {
-  padding: 4px;
+  padding: 4px 8px;
 }
 
 /* ── Error message ─────────────────────────────────────────────────── */
