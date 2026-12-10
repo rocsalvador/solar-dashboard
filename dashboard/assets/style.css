@@ -98,6 +98,11 @@ body {
   height: 24px;
 }
 
+/* The SVG is a dark-stroke img, so CSS cannot recolour it; invert it instead. */
+:root[data-theme="dark"] .hero__logo-img {
+  filter: invert(1);
+}
+
 .hero__eyebrow {
   color: var(--stats-muted);
   font-size: 13px;
